@@ -1,20 +1,24 @@
 name: build
 on: [push, workflow_dispatch]
+env:
+  CMAKE_ARGS: "-DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_AVX512=OFF"
 jobs:
   linux:
     runs-on: ubuntu-22.04
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install pyinstaller
-      - run: pyinstaller --onefile --windowed --name ia-live app.py
+      - run: pip install pyinstaller llama-cpp-python
+      - run: pyinstaller --onefile --windowed --collect-all llama_cpp --name ia-live app.py
+      - run: ./dist/ia-live --test
       - name: Paquet deb
         run: |
           mkdir -p pkg/DEBIAN pkg/usr/bin pkg/usr/share/applications
           cp dist/ia-live pkg/usr/bin/
-          printf 'Package: ia-live\nVersion: 0.1\nArchitecture: amd64\nMaintainer: kidasniger\nDescription: IA Live\n' > pkg/DEBIAN/control
+          printf 'Package: ia-live\nVersion: 0.2\nArchitecture: amd64\nMaintainer: kidasniger\nDescription: IA Live\n' > pkg/DEBIAN/control
           printf '[Desktop Entry]\nType=Application\nName=IA Live\nExec=ia-live\nCategories=Utility;\n' > pkg/usr/share/applications/ia-live.desktop
           dpkg-deb --build --root-owner-group pkg ia-live.deb
       - uses: actions/upload-artifact@v4
@@ -23,13 +27,16 @@ jobs:
           path: ia-live.deb
   windows:
     runs-on: windows-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install pyinstaller
-      - run: pyinstaller --onefile --windowed --name ia-live app.py
+      - run: pip install pyinstaller llama-cpp-python
+      - run: pyinstaller --onefile --windowed --collect-all llama_cpp --name ia-live app.py
+      - run: ./dist/ia-live.exe --test
+        shell: bash
       - uses: actions/upload-artifact@v4
         with:
           name: windows
