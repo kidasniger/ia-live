@@ -18,7 +18,7 @@ jobs:
         run: |
           mkdir -p pkg/DEBIAN pkg/usr/bin pkg/usr/share/applications
           cp dist/ia-live pkg/usr/bin/
-          printf 'Package: ia-live\nVersion: 0.2\nArchitecture: amd64\nMaintainer: kidasniger\nDescription: IA Live\n' > pkg/DEBIAN/control
+          printf 'Package: ia-live\nVersion: 0.3\nArchitecture: amd64\nMaintainer: kidasniger\nDescription: IA Live\n' > pkg/DEBIAN/control
           printf '[Desktop Entry]\nType=Application\nName=IA Live\nExec=ia-live\nCategories=Utility;\n' > pkg/usr/share/applications/ia-live.desktop
           dpkg-deb --build --root-owner-group pkg ia-live.deb
       - uses: actions/upload-artifact@v4
