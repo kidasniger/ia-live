@@ -130,7 +130,10 @@ def demarrer():
 
 def repondre(question):
     historique.append({"role": "user", "content": question})
-    messages = [{"role": "system", "content": SYSTEME}] + historique[-7:]
+    # certains modèles refusent le rôle "system" : la consigne va dans le premier message
+    recents = historique[-7:]
+    premier = {"role": "user", "content": SYSTEME + "\n\n" + recents[0]["content"]}
+    messages = [premier] + recents[1:]
     reponse = ""
     nombre, debut = 0, None
     tampon = ""
