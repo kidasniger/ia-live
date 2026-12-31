@@ -1,8 +1,13 @@
+import io
 import os
 import queue
+import re
+import subprocess
 import sys
+import tempfile
 import threading
 import time
+import wave
 
 # En mode fenêtre (Windows), il n'y a pas de console
 if sys.stdout is None:
@@ -10,9 +15,17 @@ if sys.stdout is None:
 if sys.stderr is None:
     sys.stderr = open(os.devnull, "w")
 
+BASE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+VOIX = os.path.join(BASE, "voix", "fr_FR-siwis-medium.onnx")
+
 if "--test" in sys.argv:
     try:
         import llama_cpp
+        from piper_tts import PiperVoice
+        son = io.BytesIO()
+        with wave.open(son, "wb") as w:
+            PiperVoice.load(VOIX).synthesize_wav("Bonjour.", w)
+        assert len(son.getvalue()) > 1000, "voix muette"
     except Exception as e:
         print(e)
         sys.exit(1)
@@ -24,6 +37,7 @@ from tkinter import filedialog
 from tkinter.scrolledtext import ScrolledText
 
 from llama_cpp import Llama
+from piper_tts import PiperVoice
 
 DOSSIER = os.path.join(os.path.expanduser("~"), ".ia-live")
 MEMOIRE = os.path.join(DOSSIER, "cerveau.txt")
@@ -32,6 +46,40 @@ SYSTEME = "Tu es un assistant vocal. Réponds toujours en français, en une ou d
 file_ui = queue.Queue()
 historique = []
 llm = None
+file_voix = queue.Queue()
+
+
+def jouer(chemin):
+    if sys.platform == "win32":
+        import winsound
+        winsound.PlaySound(chemin, winsound.SND_FILENAME)
+    else:
+        # aplay doit utiliser les bibliothèques du système, pas celles du paquet
+        env = dict(os.environ)
+        env.pop("LD_LIBRARY_PATH", None)
+        if "LD_LIBRARY_PATH_ORIG" in env:
+            env["LD_LIBRARY_PATH"] = env["LD_LIBRARY_PATH_ORIG"]
+        subprocess.run(["aplay", "-q", chemin], env=env, check=True)
+
+
+def parler():
+    voix = None
+    chemin = os.path.join(tempfile.gettempdir(), f"ia-live-{os.getpid()}.wav")
+    while True:
+        phrase = file_voix.get()
+        try:
+            voix = voix or PiperVoice.load(VOIX)
+            with wave.open(chemin, "wb") as w:
+                voix.synthesize_wav(phrase, w)
+            jouer(chemin)
+        except Exception as e:
+            statut(f"Erreur voix : {e}")
+
+
+def dire(phrase):
+    phrase = re.sub(r"[*#`_]", "", phrase).strip()
+    if re.search(r"\w", phrase):
+        file_voix.put(phrase)
 
 
 def statut(texte):
@@ -85,6 +133,7 @@ def repondre(question):
     messages = [{"role": "system", "content": SYSTEME}] + historique[-7:]
     reponse = ""
     nombre, debut = 0, None
+    tampon = ""
     try:
         for morceau in llm.create_chat_completion(messages, max_tokens=200, stream=True):
             texte = morceau["choices"][0]["delta"].get("content", "")
@@ -93,6 +142,11 @@ def repondre(question):
                 debut = debut or time.time()
                 nombre += 1
             file_ui.put(("texte", texte))
+            # chaque phrase terminée est lue sans attendre la fin de la réponse
+            *phrases, tampon = re.split(r"(?<=[.?…\u0021])\s+", tampon + texte)
+            for phrase in phrases:
+                dire(phrase)
+        dire(tampon)
         historique.append({"role": "assistant", "content": reponse})
         duree = time.time() - debut if debut else 0
         vitesse = f"{(nombre - 1) / duree:.1f} mots/s" if duree > 0 else ""
@@ -160,6 +214,7 @@ bouton.pack(side="right", padx=(8, 0))
 zone = ScrolledText(root, wrap="word", state="disabled")
 zone.pack(fill="both", expand=True, padx=8)
 
+threading.Thread(target=parler, daemon=True).start()
 root.after(200, demarrer)
 actualiser()
 root.mainloop()
