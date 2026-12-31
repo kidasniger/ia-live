@@ -16,7 +16,7 @@ if sys.stderr is None:
     sys.stderr = open(os.devnull, "w")
 
 BASE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
-VOIX = os.path.join(BASE, "voix", "fr_FR-siwis-medium.onnx")
+VOIX = os.path.join(BASE, "voix", "fr_FR-tom-medium.onnx")
 
 if "--test" in sys.argv:
     try:
@@ -37,7 +37,7 @@ from tkinter import filedialog
 from tkinter.scrolledtext import ScrolledText
 
 from llama_cpp import Llama
-from piper_tts import PiperVoice
+from piper_tts import PiperVoice, SynthesisConfig
 
 DOSSIER = os.path.join(os.path.expanduser("~"), ".ia-live")
 MEMOIRE = os.path.join(DOSSIER, "cerveau.txt")
@@ -70,7 +70,7 @@ def parler():
         try:
             voix = voix or PiperVoice.load(VOIX)
             with wave.open(chemin, "wb") as w:
-                voix.synthesize_wav(phrase, w)
+                voix.synthesize_wav(phrase, w, syn_config=SynthesisConfig(length_scale=0.9))
             jouer(chemin)
         except Exception as e:
             statut(f"Erreur voix : {e}")

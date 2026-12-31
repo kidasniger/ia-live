@@ -12,14 +12,14 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install pyinstaller llama-cpp-python piper-tts==1.9.3
-      - run: python -m piper_tts.download_voices fr_FR-siwis-medium --download-dir voix
+      - run: python -m piper_tts.download_voices fr_FR-tom-medium --download-dir voix
       - run: pyinstaller --onefile --windowed --collect-all llama_cpp --collect-all piper_tts --add-data voix:voix --name ia-live app.py
       - run: ./dist/ia-live --test
       - name: Paquet deb
         run: |
           mkdir -p pkg/DEBIAN pkg/usr/bin pkg/usr/share/applications
           cp dist/ia-live pkg/usr/bin/
-          printf 'Package: ia-live\nVersion: 0.5\nArchitecture: amd64\nDepends: alsa-utils\nMaintainer: kidasniger\nDescription: IA Live\n' > pkg/DEBIAN/control
+          printf 'Package: ia-live\nVersion: 0.6\nArchitecture: amd64\nDepends: alsa-utils\nMaintainer: kidasniger\nDescription: IA Live\n' > pkg/DEBIAN/control
           printf '[Desktop Entry]\nType=Application\nName=IA Live\nExec=ia-live\nCategories=Utility;\n' > pkg/usr/share/applications/ia-live.desktop
           dpkg-deb --build --root-owner-group pkg ia-live.deb
       - uses: actions/upload-artifact@v4
@@ -35,7 +35,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install pyinstaller llama-cpp-python piper-tts==1.9.3
-      - run: python -m piper_tts.download_voices fr_FR-siwis-medium --download-dir voix
+      - run: python -m piper_tts.download_voices fr_FR-tom-medium --download-dir voix
       - run: pyinstaller --onefile --windowed --collect-all llama_cpp --collect-all piper_tts --add-data voix:voix --name ia-live app.py
       - run: ./dist/ia-live.exe --test
         shell: bash
